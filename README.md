@@ -3,11 +3,12 @@
 A voice-first AI partner for Windows. His brain, hearing and built-in voices run on your own computer.
 
 ## Install
-1. Open [the latest release](https://github.com/joshuacarrero26-sudo/jarvis/releases/latest) and download the `Setup.exe`.
-2. Double-click it. If Windows shows a blue box, choose **More info**, then **Run anyway**. The app has no paid signing certificate.
-3. On first start he installs [Ollama](https://ollama.com) if it is missing (about 2 GB) and downloads his brain, Qwen3 8B (about 5 GB). Leave him open until that finishes.
+The installer is too large for this page, so get `Jarvis-1.6-Setup.exe` from the owner.
 
-After that he looks for new versions here and asks before installing one. Say "check for updates" to look right away.
+1. Double-click it. If Windows shows a blue box, choose **More info**, then **Run anyway**. The app has no paid signing certificate.
+2. On first start he installs [Ollama](https://ollama.com) if it is missing (about 2 GB) and downloads his brain, Qwen3 8B (about 5 GB). Leave him open until that finishes.
+
+After that he looks for new versions in `updates/` here and asks before installing one. Say "check for updates" to look right away.
 
 ## Things to say
 - **Open and close:** "Hey Jarvis", "Jarvis, show me", "bye bye", "turn off"
