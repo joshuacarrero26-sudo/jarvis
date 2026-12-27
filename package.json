@@ -1,7 +1,7 @@
 {
   "name": "jarvis-desktop",
   "productName": "Jarvis",
-  "version": "1.6.0",
+  "version": "1.6.2",
   "description": "Voice-driven desktop assistant powered by OpenJarvis",
   "author": "Jarvis Desktop",
   "main": "boot.js",
