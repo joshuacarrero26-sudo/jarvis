@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, protocol, net, screen, Tray, Menu, session,
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url'), { spawn } = require('child_process');
 const update = require('./lib/update'), clock = require('./lib/clock'), eleven = require('./lib/eleven'), { Opera, InApp } = require('./lib/opera'), { Memory } = require('./lib/memory'), stats = require('./lib/stats'), I = require('./lib/intents'), { Assistant } = require('./lib/assistant'), { Calendar } = require('./lib/calendar'), { Browser } = require('./lib/browser'), { Spotify, REDIRECT } = require('./lib/spotify');
 if (process.env.JARVIS_DATA) app.setPath('userData', process.env.JARVIS_DATA);
+const BASE = global.JARVIS?.base || __dirname, VER = require('./package.json').version; // BASE holds the big files; this folder may be a downloaded update
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 protocol.registerSchemesAsPrivileged([{ scheme: 'jarvis', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 app.setAppUserModelId('local.jarvis.desktop'); // lets Windows show his notifications
@@ -35,15 +36,16 @@ function ui(action, arg) {
   else if (action === 'move') { S.corner = { x: arg.x, y: arg.y || S.corner.y }; save(); mode = 'orb'; place(); win.showInactive(); }
   else if (action === 'refresh') send('refresh');
 }
+const NEWS = 'Everything you taught me is still here.';
 const quiet = process.argv.includes('--hidden'); // started with the computer: wait, unseen, for "Hello Jarvis"
 const login = () => app.setLoginItemSettings({ openAtLogin: S.startup, args: ['--hidden'] });
-const pub = () => { const { secrets, ...r } = S; return { ...r, version: app.getVersion(), quiet, hasKey: !!secrets.key, hasEleven: !!secrets.eleven, spotifyLinked: !!secrets.spotify, redirect: REDIRECT, platform: process.platform }; };
+const pub = () => { const { secrets, ...r } = S; return { ...r, version: VER, quiet, hasKey: !!secrets.key, hasEleven: !!secrets.eleven, spotifyLinked: !!secrets.spotify, redirect: REDIRECT, platform: process.platform }; };
 
 app.on('second-instance', () => ui('expand'));
 app.on('activate', () => app.isReady() && win && ui('expand')); // Dock icon
 app.on('window-all-closed', () => {});
 app.whenReady().then(() => {
-  const roots = { ui: path.join(__dirname, 'ui'), assets: path.join(__dirname, 'assets') };
+  const roots = { ui: path.join(__dirname, 'ui'), assets: path.join(BASE, 'assets') };
   protocol.handle('jarvis', q => {
     const [, r, ...rest] = decodeURIComponent(new URL(q.url).pathname).split('/'), base = roots[r], f = base && path.join(base, ...rest);
     return f && f.startsWith(base + path.sep) ? net.fetch(pathToFileURL(f).href) : new Response('', { status: 404 });
@@ -58,11 +60,11 @@ app.whenReady().then(() => {
   require('./lib/find').find().then(f => { S.found = f; save(); send('found'); });
   // The scan viewer: a plain window that can only show a picture and be told where to look.
   let v, vReady; const view = { open: () => !!v && !v.isDestroyed(), send: c => vReady?.then(() => v && !v.isDestroyed() && v.webContents.send('scan', c)), close: () => { if (v && !v.isDestroyed()) v.close(); },
-    show: img => { if (!v || v.isDestroyed()) { const wa = screen.getPrimaryDisplay().workArea, w = Math.round(wa.width * .8), h = Math.round(wa.height * .88); v = new BrowserWindow({ x: wa.x + Math.round((wa.width - w) / 2), y: wa.y + Math.round((wa.height - h) / 2), width: w, height: h, show: false, title: 'Jarvis scan', backgroundColor: '#030914', autoHideMenuBar: true, icon: path.join(__dirname, 'assets/icon.png'), webPreferences: { preload: path.join(__dirname, 'viewer-preload.js'), contextIsolation: true, sandbox: true } });
+    show: img => { if (!v || v.isDestroyed()) { const wa = screen.getPrimaryDisplay().workArea, w = Math.round(wa.width * .8), h = Math.round(wa.height * .88); v = new BrowserWindow({ x: wa.x + Math.round((wa.width - w) / 2), y: wa.y + Math.round((wa.height - h) / 2), width: w, height: h, show: false, title: 'Jarvis scan', backgroundColor: '#030914', autoHideMenuBar: true, icon: path.join(BASE, 'assets/icon.png'), webPreferences: { preload: path.join(__dirname, 'viewer-preload.js'), contextIsolation: true, sandbox: true } });
       v.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); v.webContents.on('will-navigate', e => e.preventDefault()); vReady = new Promise(r => v.webContents.once('did-finish-load', r)); v.loadURL('jarvis://app/ui/viewer.html'); } if (mode === 'full' && win.isVisible()) ui('shrink'); view.send({ src: img.toDataURL() }); v.show(); v.moveTop(); } };
   const clip = { image: () => { const i = clipboard.readImage(); return i.isEmpty() ? null : i; }, save: () => { const t = clipboard.readText(), i = clipboard.readImage(); clipboard.clear(); return () => i.isEmpty() ? t ? clipboard.writeText(t) : clipboard.clear() : clipboard.writeImage(i); } };
-  A = new Assistant({ apps: require('./lib/apps'), browser: new Proxy({}, { get: (_, k) => { const b = process.platform === 'win32' && S.ownOpera ? own : jarvisOpera; return typeof b[k] === 'function' ? b[k].bind(b) : b[k]; } }), calendar, progress: t => send('progress', t), weather: require('./lib/weather'), spotify, settings, memory, discord: new (require('./lib/discord').Discord)(undefined, clip), scan: new (require('./lib/scan').Scan)(view), found: () => S.found, fixClock: () => fixClock(), self: { version: app.getVersion(), linked: () => !!S.updateRepo, check: () => update.check(S.updateRepo, app.getVersion()),
-    install: u => update.download(u, path.join(dir, 'updates'), t => send('setup', t)).then(f => { send('setup', 'Installing my update'); const c = spawn(f, ['/S', '--force-run'], { detached: true, stdio: 'ignore' }); c.on('error', e => { send('setup', ''); send('announce', `My update didn't start: ${e.message}.`); }); c.on('spawn', () => { c.unref(); app.quit(); }); }).catch(e => { send('setup', ''); send('announce', `I couldn't update myself, because ${e.message}. I'm still running as I was.`); }),
+  A = new Assistant({ apps: require('./lib/apps'), browser: new Proxy({}, { get: (_, k) => { const b = process.platform === 'win32' && S.ownOpera ? own : jarvisOpera; return typeof b[k] === 'function' ? b[k].bind(b) : b[k]; } }), calendar, progress: t => send('progress', t), weather: require('./lib/weather'), spotify, settings, memory, discord: new (require('./lib/discord').Discord)(undefined, clip), scan: new (require('./lib/scan').Scan)(view), found: () => S.found, fixClock: () => fixClock(), self: { version: VER, linked: () => !!S.updateRepo, check: () => update.check(S.updateRepo, VER, app.getVersion()),
+install: u => { send('setup', 'Updating myself'); update.fetchCode(u, path.join(dir, 'code')).then(() => { app.relaunch({ args: [] }); app.quit(); }).catch(e => { send('setup', ''); errors.push('update: ' + e.message); send('announce', `I couldn't update myself, because ${e.message}. I'm still running as I was.`); }); },
     change: set => { const old = Object.fromEntries(Object.keys(set).map(k => [k, S[k]])); Object.assign(S, set); save(); if ('size' in set && mode === 'orb') place(); if ('city' in set) fixClock(); send('changed', pub()); send('refresh'); return old; }, repair: () => repairSelf(), clean: () => cleanSelf(), report: () => clipboard.writeText(report()) }, setMusic: m => { S.music = m; save(); }, inApp: n => { if (process.platform !== 'win32') throw new Error('Working inside other apps works on Windows only'); return new InApp(n); }, setNames: n => { S.names = n; save(); }, setStartup: () => { S.startup = true; save(); login(); }, openFolder: async n => { const e = await shell.openPath(app.getPath(n)); if (e) throw new Error(e); }, setModel: m => setModel(m), ui, openUrl: u => shell.openExternal(u) });
   const sync = () => calendar.sync(S.icsUrl).then(() => send('refresh')).catch(e => send('notice', 'Calendar feed: ' + e.message));
   sync(); setInterval(sync, 15 * 60e3);
@@ -76,13 +78,13 @@ app.whenReady().then(() => {
     for (const r of memory.dueRoutines(clock.now())) send('routine', r.steps);
   }, 20e3);
   const look = () => S.updateRepo && A.newVersion(true).then(r => { if (r.say) send('announce', r.say); }).catch(() => {}); setTimeout(look, 90e3); setInterval(look, 12 * 36e5);
-  win = new BrowserWindow({ width: 460, height: 480, show: false, frame: false, transparent: true, resizable: false, maximizable: false, skipTaskbar: false, hasShadow: false, title: 'Jarvis', icon: path.join(__dirname, 'assets/icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false } });
+  win = new BrowserWindow({ width: 460, height: 480, show: false, frame: false, transparent: true, resizable: false, maximizable: false, skipTaskbar: false, hasShadow: false, title: 'Jarvis', icon: path.join(BASE, 'assets/icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false } });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); win.webContents.on('will-navigate', e => e.preventDefault());
   win.on('show', () => send('visible', true)); win.on('hide', () => send('visible', false));
   win.on('close', e => { if (!app.quitting) { e.preventDefault(); win.hide(); send('slept'); freeBrain(); } });
-  win.loadURL('jarvis://app/ui/index.html'); win.once('ready-to-show', () => { if (!quiet) ui('expand'); });
+  win.loadURL('jarvis://app/ui/index.html'); win.once('ready-to-show', () => { setTimeout(() => global.JARVIS?.healthy(VER), 12e3); if (S.ran && S.ran !== VER) setTimeout(() => send('announce', `I've updated myself to version ${VER}. ${NEWS}`), 9e3); if (S.ran !== VER) { S.ran = VER; save(); } if (!quiet) ui('expand'); });
 
-  tray = new Tray(require('electron').nativeImage.createFromPath(path.join(__dirname, 'assets/icon.png')).resize({ width: 18, height: 18 }));
+  tray = new Tray(require('electron').nativeImage.createFromPath(path.join(BASE, 'assets/icon.png')).resize({ width: 18, height: 18 }));
   tray.setToolTip('Jarvis'); tray.on('click', () => ui('expand'));
   tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Jarvis', click: () => ui('expand') }, { label: 'Bubble', click: () => ui('shrink') }, { type: 'separator' }, { label: 'Quit completely', click: () => app.quit() }]));
   globalShortcut.register('CommandOrControl+Shift+J', () => { ui('expand'); send('wake'); });
@@ -126,8 +128,8 @@ const handle = (c, f) => ipcMain.handle(c, async (e, ...a) => { if (!e.senderFra
 const out = p => p.replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep), jobs = new Map(); let vp, vid = 0, waiting = []; // one sentence at a time, so an interruption can drop the rest
 const pump = () => { if (!jobs.size && waiting.length) { const w = waiting.shift(); jobs.set(w.id, w); vp.postMessage(w.msg); } };
 function speech(text, voice) {
-  if (!fs.existsSync(out(path.join(__dirname, 'assets/voices', 'kokoro-multi-lang-v1_0', 'tokens.txt')))) throw new Error('voice not installed');
-  if (!vp) { const p = vp = utilityProcess.fork(out(path.join(__dirname, 'lib/voice-worker.js')), [out(path.join(__dirname, 'assets/voices'))]);
+  if (!fs.existsSync(out(path.join(BASE, 'assets/voices', 'kokoro-multi-lang-v1_0', 'tokens.txt')))) throw new Error('voice not installed');
+  if (!vp) { const p = vp = utilityProcess.fork(out(path.join(__dirname, 'lib/voice-worker.js')), [out(path.join(BASE, 'assets/voices')), out(path.join(BASE, 'node_modules'))]);
     p.on('message', m => { const j = jobs.get(m.id); jobs.delete(m.id); m.error ? j?.no(new Error(m.error)) : j?.ok(m); pump(); });
     p.on('exit', () => { if (vp === p) vp = null; for (const j of [...jobs.values(), ...waiting]) j.no(new Error('voice engine stopped')); jobs.clear(); waiting = []; }); }
   return new Promise((ok, no) => { const id = ++vid; waiting.push({ id, ok, no, msg: { id, text: String(text).slice(0, 1000), voice, speed: S.speed } }); pump(); });
@@ -153,7 +155,7 @@ handle('settings:save', ({ key, ...n }) => {
 handle('spotify:link', async () => { if (!S.spotifyId) throw new Error('Paste your Spotify client ID and save first'); await A.spotify.link(S.spotifyId, u => shell.openExternal(u)); return pub(); });
 // ---- looking after himself ----
 const errors = []; let lastCheck = null;
-const report = () => ['Jarvis problem report', `Version ${app.getVersion()}, ${process.platform} ${require('os').release()}`, `Brain ${S.provider} ${S.model}, voice ${S.voice.startsWith('el:') ? 'ElevenLabs' : S.voice || 'daniel'}, zone ${S.zone || 'PC'}`, `Found: ${JSON.stringify(S.found)}`, ...(lastCheck ? [`Last self-check: fixed ${lastCheck.fixed.join(', ') || 'nothing'}; still broken: ${lastCheck.bad.map(b => `${b.name} (${b.why})`).join('; ') || 'nothing'}`] : []), ...(A.memory.d.wishes.length ? ['Upgrade list:', ...A.memory.d.wishes.map(x => '- ' + x.text)] : []), 'Recent errors:', ...(errors.length ? errors.slice(-15) : ['none'])].join('\n'); // error text only, never what was said
+const report = () => ['Jarvis problem report', `Version ${VER}, installed ${app.getVersion()}, ${process.platform} ${require('os').release()}`, `Brain ${S.provider} ${S.model}, voice ${S.voice.startsWith('el:') ? 'ElevenLabs' : S.voice || 'daniel'}, zone ${S.zone || 'PC'}`, `Found: ${JSON.stringify(S.found)}`, ...(lastCheck ? [`Last self-check: fixed ${lastCheck.fixed.join(', ') || 'nothing'}; still broken: ${lastCheck.bad.map(b => `${b.name} (${b.why})`).join('; ') || 'nothing'}`] : []), ...(A.memory.d.wishes.length ? ['Upgrade list:', ...A.memory.d.wishes.map(x => '- ' + x.text)] : []), 'Recent errors:', ...(errors.length ? errors.slice(-15) : ['none'])].join('\n'); // error text only, never what was said
 async function repairSelf() {
   const { repair, words } = require('./lib/repair'), wait = ms => new Promise(r => setTimeout(r, ms)), ui = c => win.webContents.executeJavaScript(c);
   lastCheck = await repair([

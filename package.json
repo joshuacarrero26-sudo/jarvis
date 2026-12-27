@@ -1,10 +1,10 @@
 {
   "name": "jarvis-desktop",
   "productName": "Jarvis",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "Voice-driven desktop assistant powered by OpenJarvis",
   "author": "Jarvis Desktop",
-  "main": "main.js",
+  "main": "boot.js",
   "scripts": {
     "start": "electron .",
     "test": "node --test test/core.test.js",
@@ -15,14 +15,14 @@
   "build": {
     "appId": "local.jarvis.desktop",
     "files": [
+      "boot.js",
       "main.js",
       "preload.js",
       "viewer-preload.js",
       "lib/**",
       "ui/**",
       "assets/**",
-      "node_modules/**",
-      "viewer-preload.js"
+      "node_modules/**"
     ],
     "win": {
       "target": [
@@ -41,7 +41,7 @@
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
       "runAfterFinish": true,
-      "artifactName": "Jarvis-1.5.1-Setup.exe"
+      "artifactName": "Jarvis-1.6-Setup.exe"
     },
     "mac": {
       "target": [
@@ -77,5 +77,6 @@
   "devDependencies": {
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
-  }
+  },
+  "jarvisBase": "1.6.0"
 }
