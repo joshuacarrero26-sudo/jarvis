@@ -1,0 +1,4 @@
+node_modules/
+dist/
+assets/voices/
+assets/vosk-model.tar.gz

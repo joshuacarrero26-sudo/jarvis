@@ -1,0 +1,81 @@
+{
+  "name": "jarvis-desktop",
+  "productName": "Jarvis",
+  "version": "1.5.1",
+  "description": "Voice-driven desktop assistant powered by OpenJarvis",
+  "author": "Jarvis Desktop",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/core.test.js",
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux",
+    "voices": "node scripts/get-voices.js"
+  },
+  "build": {
+    "appId": "local.jarvis.desktop",
+    "files": [
+      "main.js",
+      "preload.js",
+      "viewer-preload.js",
+      "lib/**",
+      "ui/**",
+      "assets/**",
+      "node_modules/**",
+      "viewer-preload.js"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "artifactName": "Jarvis-1.5.1-Setup.exe"
+    },
+    "mac": {
+      "target": [
+        "dir"
+      ],
+      "icon": "assets/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Jarvis listens for your voice commands.",
+        "NSAppleEventsUsageDescription": "Jarvis controls Spotify and types into apps when you ask."
+      }
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "assets/icon.png"
+    },
+    "asarUnpack": [
+      "assets/voices/**",
+      "node_modules/sherpa-onnx-*/**",
+      "lib/voice-worker.js"
+    ]
+  },
+  "dependencies": {
+    "chrono-node": "^2.10.3",
+    "node-ical": "^0.28.0",
+    "playwright-core": "^1.66.1",
+    "sherpa-onnx-node": "1.13.8",
+    "vosk-browser": "^0.0.8"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}
